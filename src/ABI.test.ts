@@ -488,6 +488,54 @@ const vectors: TestVector[] = [
       '0000000000000000000000000000000000000000000000000000000000000003',
     ].join(''),
   },
+
+  // Dynamic tuple as a single return value (parameter list containing one dynamic tuple).
+  //
+  // A function returning a single dynamic struct is ABI-encoded as a one-element parameter
+  // list, so the return begins with a 0x20 offset word pointing at the tuple body. The type
+  // must therefore wrap the tuple in the outer parameter-list parens: the inner `(...)` is the
+  // struct, the outer `(...)` is the parameter list. Decoding the same bytes with a single set
+  // of parens would treat the leading offset word as the first struct field instead.
+  //
+  // Fixture: verbatim on-chain `campaign(bytes32)` return of Merkl's DistributionCreator
+  // (struct CampaignParameters { bytes32 campaignId; address creator; address rewardToken;
+  // uint256 amount; uint32 campaignType; uint32 startTimestamp; uint32 duration; bytes campaignData; }).
+  {
+    type: '((bytes32,address,address,uint256,uint32,uint32,uint32,bytes))',
+    value: [[
+      '0x8458bd536b11b79aa6e8a9b88c50ef8111df33923a5263a72922dd59335f6323',
+      '0xcc6dede79bc96dbbee98e29db51c0b7619cee000',
+      '0x8292bb45bf1ee4d140127049757c2e0ff06317ed',
+      59100n * 10n ** 18n,
+      12n,
+      1780596000n,
+      604800n,
+      '0xf9a394101b5e2d2f52a99438d3dfe29594218f7172618bc7d7402b79fcb5036f',
+    ]],
+    bytes: [
+      '0000000000000000000000000000000000000000000000000000000000000020', // offset to the dynamic tuple
+      '8458bd536b11b79aa6e8a9b88c50ef8111df33923a5263a72922dd59335f6323', // campaignId (bytes32)
+      '000000000000000000000000cc6dede79bc96dbbee98e29db51c0b7619cee000', // creator (address)
+      '0000000000000000000000008292bb45bf1ee4d140127049757c2e0ff06317ed', // rewardToken (address)
+      '000000000000000000000000000000000000000000000c83d1426ac7b1f00000', // amount (uint256) = 59100e18
+      '000000000000000000000000000000000000000000000000000000000000000c', // campaignType (uint32) = 12
+      '000000000000000000000000000000000000000000000000000000006a21bd20', // startTimestamp (uint32)
+      '0000000000000000000000000000000000000000000000000000000000093a80', // duration (uint32) = 604800
+      '0000000000000000000000000000000000000000000000000000000000000100', // offset to campaignData
+      '0000000000000000000000000000000000000000000000000000000000000020', // campaignData length (32)
+      'f9a394101b5e2d2f52a99438d3dfe29594218f7172618bc7d7402b79fcb5036f', // campaignData
+    ].join(''),
+    decodedValue: [[
+      Uint8Array.fromHex('8458bd536b11b79aa6e8a9b88c50ef8111df33923a5263a72922dd59335f6323'),
+      '0xcc6dede79bc96dbbee98e29db51c0b7619cee000',
+      '0x8292bb45bf1ee4d140127049757c2e0ff06317ed',
+      59100n * 10n ** 18n,
+      12n,
+      1780596000n,
+      604800n,
+      Uint8Array.fromHex('f9a394101b5e2d2f52a99438d3dfe29594218f7172618bc7d7402b79fcb5036f'),
+    ]],
+  },
 ];
 
 class TestABI extends ABI {
