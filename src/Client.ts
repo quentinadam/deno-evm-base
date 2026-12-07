@@ -78,7 +78,7 @@ export class Client {
     return this.#helper.HexNumberSchema.parse(response);
   }
 
-  async getBlockByNumber(blockNumber: number | 'latest' | 'finalized'): Promise<Block | undefined> {
+  async getBlockByNumber(blockNumber: number | 'latest' | 'safe' | 'finalized'): Promise<Block | undefined> {
     const response = await this.request({
       method: 'eth_getBlockByNumber',
       params: [typeof blockNumber === 'string' ? blockNumber : this.#helper.serializeInteger(blockNumber), false],
