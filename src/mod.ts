@@ -1,5 +1,5 @@
 export { ABI } from './ABI.ts';
-export type { Block } from './Block.ts';
+export type { Block, Header } from './Block.ts';
 export { computeCREATE2Address } from './computeCREATE2Address.ts';
 export { computeCREATEAddress } from './computeCREATEAddress.ts';
 export { Client } from './Client.ts';

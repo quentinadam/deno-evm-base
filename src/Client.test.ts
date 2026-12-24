@@ -1,4 +1,4 @@
-import { assert } from '@quentinadam/assert';
+import { assert, assertEquals } from '@quentinadam/assert';
 import { ensure } from '@quentinadam/ensure';
 import { Client } from './Client.ts';
 import { ClientHelper } from './ClientHelper.ts';
@@ -8,13 +8,6 @@ const helper = new ClientHelper({
   bytesFromAddress: (address) => Uint8Array.fromHex(address),
   serializeHash: (hash) => hash,
   deserializeHash: (hash) => hash,
-});
-
-const unprefixedHelper = new ClientHelper({
-  addressFromBytes: (bytes) => bytes.toHex(),
-  bytesFromAddress: (address) => Uint8Array.fromHex(address),
-  serializeHash: (hash) => '0x' + hash,
-  deserializeHash: (hash) => hash.slice(2),
 });
 
 Deno.test('Client sends requests through the given fetcher', async () => {
@@ -168,6 +161,16 @@ Deno.test('Client parses logs, with their block timestamp when the node returns 
   assert(parsed.blockTimestamp?.getTime() === 1_000_000 && parsed.logIndex === 1);
 });
 
+Deno.test('ClientHelper parses the same header with and without transaction hashes', () => {
+  const fields = { hash: '0x01', parentHash: '0x02', number: '0x10', timestamp: '0x3e8', baseFeePerGas: '0x2a' };
+  const header = ensure(helper.HeaderSchema.parse(fields));
+  const block = { ...fields, transactions: ['0x03'] };
+  assertEquals(helper.HeaderSchema.parse(block), header);
+  assertEquals(helper.BlockSchema.parse(block), { ...header, transactions: ['0x03'] });
+  assert(!helper.BlockSchema.safeParse(fields).success);
+  assert(helper.HeaderSchema.parse(null) === undefined);
+});
+
 Deno.test('Client gets a block by hash', async () => {
   const requests: unknown[] = [];
   const results = [{ hash: '0x01', parentHash: '0x02', number: '0x10', transactions: [], timestamp: '0x3e8' }, null];
@@ -187,6 +190,12 @@ Deno.test('Client gets a block by hash', async () => {
 });
 
 Deno.test("Client gives a block's hashes in the chain's hash format, as it gives a log's", async () => {
+  const unprefixedHelper = new ClientHelper({
+    addressFromBytes: (bytes) => bytes.toHex(),
+    bytesFromAddress: (address) => Uint8Array.fromHex(address),
+    serializeHash: (hash) => '0x' + hash,
+    deserializeHash: (hash) => hash.slice(2),
+  });
   const requests: unknown[] = [];
   const block = { hash: '0x01', parentHash: '0x02', number: '0x10', transactions: ['0x03'], timestamp: '0x3e8' };
   const fetcher = {
@@ -199,45 +208,4 @@ Deno.test("Client gives a block's hashes in the chain's hash format, as it gives
   const { hash, parentHash, transactions } = ensure(await client.getBlockByHash('01'));
   assert(hash === '01' && parentHash === '02' && transactions[0] === '03');
   assert(JSON.stringify(requests) === JSON.stringify([['0x01', false]]));
-});
-
-function headerFetcher(method: string, responses: { parameter: string; result: unknown }[]) {
-  let id = 0;
-  return {
-    fetch: async (_url: string, options?: RequestInit) => {
-      const { parameter, result } = ensure(responses[id]);
-      assert(options?.body === JSON.stringify({ method, params: [parameter], id, jsonrpc: '2.0' }));
-      return await Promise.resolve(Response.json({ jsonrpc: '2.0', id: id++, result }));
-    },
-  };
-}
-
-Deno.test('Client gets a header by block number or tag', async () => {
-  const header = { hash: '0x01', parentHash: '0x02', number: '0x10', timestamp: '0x3e8' };
-  const fetcher = headerFetcher('eth_getHeaderByNumber', [
-    { parameter: '0x10', result: { ...header, baseFeePerGas: '0x3b9aca00' } },
-    { parameter: 'latest', result: header },
-    { parameter: 'safe', result: { ...header, number: '0xf' } },
-    { parameter: 'finalized', result: { ...header, number: '0xe' } },
-    { parameter: '0x11', result: null },
-  ]);
-  const client = new Client('https://rpc.example', { helper, fetcher });
-  const result = ensure(await client.getHeaderByNumber(16));
-  assert(result.number === 16 && result.timestamp.getTime() === 1_000_000);
-  assert(result.baseFeePerGas === 1_000_000_000n && !('transactions' in result));
-  assert(ensure(await client.getHeaderByNumber('latest')).baseFeePerGas === undefined);
-  assert((await client.getHeaderByNumber('safe'))?.number === 15);
-  assert((await client.getHeaderByNumber('finalized'))?.number === 14);
-  assert(await client.getHeaderByNumber(17) === undefined);
-});
-
-Deno.test("Client gets a header by hash in the chain's hash format", async () => {
-  const fetcher = headerFetcher('eth_getHeaderByHash', [
-    { parameter: '0x01', result: { hash: '0x01', parentHash: '0x02', number: '0x10', timestamp: '0x3e8' } },
-    { parameter: '0x03', result: null },
-  ]);
-  const client = new Client('https://rpc.example', { helper: unprefixedHelper, fetcher });
-  const header = ensure(await client.getHeaderByHash('01'));
-  assert(header.hash === '01' && header.parentHash === '02');
-  assert(await client.getHeaderByHash('03') === undefined);
 });

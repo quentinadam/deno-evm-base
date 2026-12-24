@@ -1,13 +1,11 @@
 import * as z from '@quentinadam/zod';
 import type { ABI } from './ABI.ts';
-import type { Block, Header } from './Block.ts';
+import type { Block } from './Block.ts';
 import { ClientError } from './ClientError.ts';
 import type { ClientHelper } from './ClientHelper.ts';
 import type { Log } from './Log.ts';
 import type { Transaction } from './Transaction.ts';
 import type { TransactionReceipt } from './TransactionReceipt.ts';
-
-type BlockNumberOrTag = number | 'finalized' | 'latest' | 'safe';
 
 export class Client {
   readonly #url: string;
@@ -80,7 +78,7 @@ export class Client {
     return this.#helper.HexNumberSchema.parse(response);
   }
 
-  async getBlockByNumber(blockNumber: BlockNumberOrTag): Promise<Block | undefined> {
+  async getBlockByNumber(blockNumber: number | 'latest' | 'safe' | 'finalized'): Promise<Block | undefined> {
     const response = await this.request({
       method: 'eth_getBlockByNumber',
       params: [typeof blockNumber === 'string' ? blockNumber : this.#helper.serializeInteger(blockNumber), false],
@@ -94,22 +92,6 @@ export class Client {
       params: [this.#helper.serializeHash(hash), false],
     });
     return this.#helper.BlockSchema.parse(response);
-  }
-
-  async getHeaderByNumber(blockNumber: BlockNumberOrTag): Promise<Header | undefined> {
-    const response = await this.request({
-      method: 'eth_getHeaderByNumber',
-      params: [typeof blockNumber === 'string' ? blockNumber : this.#helper.serializeInteger(blockNumber)],
-    });
-    return this.#helper.HeaderSchema.parse(response);
-  }
-
-  async getHeaderByHash(hash: string): Promise<Header | undefined> {
-    const response = await this.request({
-      method: 'eth_getHeaderByHash',
-      params: [this.#helper.serializeHash(hash)],
-    });
-    return this.#helper.HeaderSchema.parse(response);
   }
 
   async getLogs({ address, fromBlock, toBlock, topics }: {
