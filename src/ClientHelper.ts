@@ -1,7 +1,7 @@
 import { assert } from '@quentinadam/assert';
 import * as z from '@quentinadam/zod';
 import { ABI } from './ABI.ts';
-import type { Block } from './Block.ts';
+import type { Block, Header } from './Block.ts';
 import { DataEncoder } from './DataEncoder.ts';
 import type { Log } from './Log.ts';
 import type { Transaction } from './Transaction.ts';
@@ -48,17 +48,23 @@ export class ClientHelper {
     removed: z.boolean(),
   });
 
+  readonly #headerFields = {
+    hash: this.HashSchema,
+    parentHash: this.HashSchema,
+    number: this.HexNumberSchema,
+    timestamp: this.HexNumberSchema.transform((value) => new Date(value * 1000)),
+    // Absent before London and on chains without EIP-1559.
+    baseFeePerGas: this.HexBigIntSchema.optional(),
+  };
+
+  readonly HeaderSchema: z.Schema<Header | undefined> = z.union([
+    z.null().transform(() => undefined),
+    z.object(this.#headerFields),
+  ]);
+
   readonly BlockSchema: z.Schema<Block | undefined> = z.union([
     z.null().transform(() => undefined),
-    z.object({
-      hash: this.HashSchema,
-      parentHash: this.HashSchema,
-      number: this.HexNumberSchema,
-      transactions: z.array(this.HashSchema),
-      timestamp: this.HexNumberSchema.transform((value) => new Date(value * 1000)),
-      // Absent before London and on chains without EIP-1559.
-      baseFeePerGas: this.HexBigIntSchema.optional(),
-    }),
+    z.object({ ...this.#headerFields, transactions: z.array(this.HashSchema) }),
   ]);
 
   readonly TransactionSchema: z.Schema<Transaction | undefined> = z.union([

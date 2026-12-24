@@ -1,8 +1,11 @@
-export type Block = {
+export type Header = {
   hash: string;
   parentHash: string;
   number: number;
-  transactions: string[];
   timestamp: Date;
   baseFeePerGas?: bigint;
+};
+
+export type Block = Header & {
+  transactions: string[];
 };
